@@ -2,38 +2,54 @@ using UnityEngine;
 
 public class MoveToPoint : MonoBehaviour
 {
-    
-    [SerializeField] private Transform AllPlacesPoint;
-    [SerializeField] private Transform[] arrayPlaces;
+    [SerializeField] private Transform _pathRoot;
+    [SerializeField] private float _speed = 5f;
+    [SerializeField] private float _rotationSpeed = 5f;
 
-    [SerializeField] private float _speed;
-    [SerializeField] private int _index;
+    private Transform[] _waypoints;
+    private int _currentIndex = 0;
 
     private void Start()
     {
-        arrayPlaces = new Transform[AllPlacesPoint.childCount];
+        if (_pathRoot == null || _pathRoot.childCount == 0)
+        {
+            Debug.LogError("Маршрут не назначен или пуст!");
+            enabled = false;
+            return;
+        }
 
-        for (int i = 0; i < AllPlacesPoint.childCount; i++)
-            arrayPlaces[i] = AllPlacesPoint.GetChild(i).GetComponent<Transform>();
+        _waypoints = new Transform[_pathRoot.childCount];
+
+        for (int i = 0; i < _waypoints.Length; i++)
+            _waypoints[i] = _pathRoot.GetChild(i);
     }
     public void Update()
     {
-        var point = arrayPlaces[_index];
-        transform.position = Vector3.MoveTowards(transform.position, point.position, _speed * Time.deltaTime);
-
-
-        if (transform.position == point.position) NextPlaceTakerLogic();
+        MoveAndRotate();
     }
-    public Vector3 NextPlaceTakerLogic()
+
+    private void MoveAndRotate()
     {
-        _index++;
+        Transform targetPoint = _waypoints[_currentIndex];
 
-        if (_index == arrayPlaces.Length)
-            _index = 0;
+        transform.position = Vector3.MoveTowards(transform.position, targetPoint.position, _speed * Time.deltaTime);
 
-        var thisPointVector = arrayPlaces[_index].transform.position;
-        transform.forward = thisPointVector - transform.position;
+        Vector3 direction = targetPoint.position - transform.position;
 
-        return thisPointVector;
+        if (direction != Vector3.zero)
+        {
+            Quaternion targetRotation = Quaternion.LookRotation(direction);
+            transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, _rotationSpeed * Time.deltaTime);
+        }
+
+        if (Vector3.Distance(transform.position, targetPoint.position) < 0.001f)
+        {
+            SetNextIndex();
+        }
+    }
+
+    private void SetNextIndex()
+    {
+        _currentIndex = (_currentIndex + 1) % _waypoints.Length;
     }
 }
